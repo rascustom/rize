@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rize'nin Ekonomik İzleri — SB.5.5.3 Etkileşimli Öğrenme Uygulaması</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Ekranın kalanına hafif buğu uygulayan katman */
+    .focus-blur-backdrop {
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      background-color: rgba(15, 23, 42, 0.22);
+      animation: fadeBackdrop 0.22s ease-out forwards;
+    }
+
+    @keyframes fadeBackdrop {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Seçilen ilçe kartı için odak ve yaylanma animasyonu */
+    @keyframes districtSpringFocus {
+      0% {
+        transform: scale(0.985);
+      }
+      55% {
+        transform: scale(1.025);
+      }
+      80% {
+        transform: scale(1.008);
+      }
+      100% {
+        transform: scale(1.015);
+      }
+    }
+
+    @keyframes panelReveal {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .district-card {
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.2s ease,
+                  background-color 0.2s ease,
+                  opacity 0.22s ease;
+    }
+
+    .district-card.is-springing {
+      animation: districtSpringFocus 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .district-card.is-focused-elevated {
+      position: relative;
+      z-index: 35;
+    }
+
+    .panel-reveal {
+      animation: panelReveal 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-stone-50 text-slate-800 min-h-screen flex flex-col selection:bg-emerald-200 selection:text-emerald-950">
+
+  <!-- Odak modunda ekranın kalanını hafifçe buğulandıran ve tıklanınca odağı kapatan katman -->
+  <div
+    id="focus-backdrop"
+    onclick="clearFocus()"
+    aria-hidden="true"
+    class="hidden fixed inset-0 z-30 focus-blur-backdrop cursor-pointer"
+    title="Normal görünüme dönmek için tıklayın veya ESC tuşuna basın"
+  ></div>
+
+  <!-- 1. Başlık ve Üst Bölüm -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+            TYMM 5. Sınıf Sosyal Bilgiler
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+            SB.5.5.3 • Rize İli
+          </span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          🌿 Rize'nin Ekonomik İzleri
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-600">
+          Yaşadığı ildeki ekonomik faaliyetleri özetleyebilme — Rize'nin 12 ilçesinde faaliyetleri ve coğrafi nedenlerini keşfedin.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 self-start lg:self-auto">
+        <span
+          id="explored-counter"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200"
+        >
+          İncelenen ilçe: 0/12
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Ana İçerik -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- 2. Üstte 5 Renk Kodlu Sektör Filtresi -->
+    <section aria-label="Sektör filtresi" class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
+          Ekonomik Faaliyet Sektör Filtresi
+        </h2>
+        <span id="filter-status" class="text-xs font-medium text-slate-600">
+          🌿 Tümü seçili • 12 ilçe gösteriliyor
+        </span>
+      </div>
+      <div id="sector-filter-bar" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- 3. 12 İlçe Kartı ve Seçili İlçe Odak / Detay Paneli -->
+    <section aria-label="Rize ilçeleri ve odak paneli" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Sol: Rize'nin 12 İlçesi Kartları -->
+      <div class="lg:col-span-7 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            Rize'nin 12 İlçesi
+          </h2>
+          <span id="visible-count" class="text-xs font-semibold text-slate-500">
+            12 / 12 ilçe
+          </span>
+        </div>
+
+        <div id="districts-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- Sağ: Seçili İlçe Odak / Detay Paneli (Odak modunda buğu katmanının üzerinde öne çıkar) -->
+      <aside
+        id="district-detail-panel"
+        aria-live="polite"
+        class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-stone-200 shadow-sm lg:sticky lg:top-24 transition-shadow"
+      ></aside>
+
+    </section>
+
+    <!-- 4a. Özet Deneme Kutusu -->
+    <section aria-label="Özet deneme kutusu" class="bg-white rounded-3xl p-5 sm:p-6 border border-stone-200 shadow-sm space-y-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            ✍️ Özet Deneme Kutusu
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600">
+            İncelediğin ilçelerdeki faaliyetleri ve coğrafi nedenlerini kendi cümlelerinle kısa ve bütüncül şekilde özetle.
+          </p>
+        </div>
+        <span id="summary-feedback" class="text-xs font-semibold text-emerald-700"></span>
+      </div>
+
+      <textarea
+        id="student-summary-textarea"
+        rows="3"
+        oninput="updateSummaryStats()"
+        placeholder="Örneğin: Merkez, İyidere, Derepazarı, Çayeli, Pazar, Ardeşen ve Fındıklı'da çay ile kivi/mandalina üretimi, yaş çay işleme, kıyı balıkçılığı ve ticaret-hizmet; Kalkandere, Güneysu, Hemşin ve Çamlıhemşin yamaç/vadilerinde çay ve doğa turizmi; İkizdere (Anzer), Çamlıhemşin ve Hemşin yaylalarında ise arıcılık, hayvancılık ve yayla turizmi görülür."
+        class="w-full rounded-2xl border border-stone-300 px-4 py-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+      ></textarea>
+
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <span id="summary-stats" class="text-xs text-slate-500">0 kelime • 0 karakter</span>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onclick="saveStudentSummary()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-700 text-white hover:bg-emerald-800 transition cursor-pointer"
+          >
+            Özetimi Kaydet
+          </button>
+          <button
+            type="button"
+            id="model-summary-btn"
+            onclick="toggleModelSummary()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-stone-100 text-slate-800 border border-stone-200 hover:bg-stone-200 transition cursor-pointer"
+          >
+            Model Özeti Göster
+          </button>
+        </div>
+      </div>
+
+      <div id="model-summary-box" class="hidden rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4 space-y-1.5 panel-reveal">
+        <div class="text-xs font-bold uppercase tracking-wide text-emerald-950">
+          Model Özet
+        </div>
+        <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">
+          Rize'de ekonomik faaliyetler her mevsim yağışlı iklim, engebeli arazi yapısı, vadiler, yüksek yaylalar, Karadeniz kıyısı ve ulaşım/ticaret bağlantılarıyla şekillenir. Merkez, İyidere, Derepazarı, Çayeli, Pazar, Ardeşen ve Fındıklı'da çay ile kivi/mandalina tarımı, yaş çay işleme tesisleri, kıyı balıkçılığı ve ticaret-hizmet öne çıkar; Kalkandere ve Güneysu'nun yamaçları ile Hemşin ve Çamlıhemşin vadilerinde çay üretimi ve doğa/kırsal turizm gelişir; İkizdere (özellikle Anzer), Çamlıhemşin ve Hemşin yaylalarında ise arıcılık, yayla hayvancılığı ve yayla turizmi dikkat çeker.
+        </p>
+      </div>
+    </section>
+
+    <!-- 4b. 1 Dakikada Rize Özeti -->
+    <section aria-label="1 Dakikada Rize Özeti" class="bg-white rounded-3xl p-5 sm:p-7 border border-stone-200 shadow-sm space-y-5">
+      <div class="border-b border-stone-100 pb-3.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">
+          Kısa ve Net Pano
+        </span>
+        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+          ⚡ 1 Dakikada Rize Özeti
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 mt-1">
+          Rize'deki ekonomik faaliyetlerin ilçe grupları ve coğrafi nedenleriyle sade özeti:
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-4 space-y-1.5">
+          <h3 class="text-sm font-bold text-emerald-950">Kıyı ve Merkez İlçeler</h3>
+          <p class="text-xs font-semibold text-slate-700">Merkez, İyidere, Derepazarı, Çayeli, Pazar, Ardeşen, Fındıklı</p>
+          <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">
+            Çay ve kivi/mandalina yetiştiriciliği, yaş çay işleme tesisleri, kıyı balıkçılığı ile liman, ulaşım, ticaret ve hizmet faaliyetleri bir arada öne çıkar.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-sky-50/70 border border-sky-200/80 p-4 space-y-1.5">
+          <h3 class="text-sm font-bold text-sky-950">Eğimli Yamaçlar ve Vadiler</h3>
+          <p class="text-xs font-semibold text-slate-700">Kalkandere, Güneysu, Hemşin, Çamlıhemşin</p>
+          <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">
+            Bol yağış alan yamaç ve vadilerde çay tarımı yapılırken Fırtına Vadisi ve çevre doğal alanlarda doğa ve kırsal turizm gelişir.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-violet-50/70 border border-violet-200/80 p-4 space-y-1.5">
+          <h3 class="text-sm font-bold text-violet-950">Yüksek Yaylalar</h3>
+          <p class="text-xs font-semibold text-slate-700">İkizdere (özellikle Anzer), Çamlıhemşin, Hemşin</p>
+          <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">
+            Yüksek rakım, serin yaz iklimi ve zengin çiçek/çayır örtüsü arıcılık (Anzer balı), yayla hayvancılığı ve yayla turizmini destekler.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-amber-50/70 border border-amber-200/80 p-4 space-y-1.5">
+          <h3 class="text-sm font-bold text-amber-950">Ulaşım ve Ticaret Bağlantısı</h3>
+          <p class="text-xs font-semibold text-slate-700">Sahil hattı, liman, karayolu ve tünel bağlantıları</p>
+          <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">
+            Kıyı ve iç kesimleri birbirine bağlayan ulaşım hatları ürünlerin dağıtımını, ticareti ve hizmet akışını kolaylaştırır.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4c. 5 Soruluk Çıkış Bileti -->
+    <section aria-label="5 Soruluk Çıkış Bileti" class="bg-white rounded-3xl p-5 sm:p-7 border border-stone-200 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-stone-100 pb-3.5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-teal-700">
+            Anlık Değerlendirme
+          </span>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+            ✅ 5 Soruluk Çıkış Bileti
+          </h2>
+        </div>
+        <button
+          type="button"
+          onclick="resetQuiz()"
+          class="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-100 text-slate-700 hover:bg-stone-200 transition cursor-pointer"
+        >
+          Soruları Sıfırla
+        </button>
+      </div>
+
+      <div id="live-score-banner" class="rounded-2xl bg-stone-50 border border-stone-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs sm:text-sm font-semibold text-slate-800" role="status" aria-live="polite">
+        <span id="live-score-text">Doğru / Puan: 0 / 5 • Yanıtlanan: 0 / 5</span>
+        <span id="live-score-note" class="text-xs font-medium text-slate-600">A, B, C veya D şıkkına tıkladığınızda anında değerlendirilir.</span>
+      </div>
+
+      <div id="quiz-container" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-stone-200 py-4 px-4 sm:px-6 text-center text-xs text-slate-500">
+    🌿 TYMM 5. Sınıf Sosyal Bilgiler • SB.5.5.3. Yaşadığı ildeki ekonomik faaliyetleri özetleyebilme — Rize'nin Ekonomik İzleri
+  </footer>
+
+  <script>
+    // 5 renk kodlu sektör filtresi
+    const SECTORS = [
+      {
+        id: 'all',
+        label: 'Tümü',
+        emoji: '🌿',
+        chipClass: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+        activeClass: 'bg-emerald-700 text-white border-emerald-700 shadow-sm',
+        idleClass: 'bg-emerald-50/70 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
+      },
+      {
+        id: 'tarim',
+        label: 'Tarım',
+        emoji: '🌱',
+        chipClass: 'bg-lime-100 text-lime-950 border-lime-300',
+        activeClass: 'bg-lime-700 text-white border-lime-700 shadow-sm',
+        idleClass: 'bg-lime-50 text-lime-950 border-lime-200 hover:bg-lime-100'
+      },
+      {
+        id: 'hayvancilik_balikcilik',
+        label: 'Hayvancılık ve Balıkçılık',
+        emoji: '🐟',
+        chipClass: 'bg-sky-100 text-sky-950 border-sky-300',
+        activeClass: 'bg-sky-700 text-white border-sky-700 shadow-sm',
+        idleClass: 'bg-sky-50 text-sky-950 border-sky-200 hover:bg-sky-100'
+      },
+      {
+        id: 'sanayi',
+        label: 'Sanayi',
+        emoji: '🏭',
+        chipClass: 'bg-amber-100 text-amber-950 border-amber-300',
+        activeClass: 'bg-amber-600 text-white border-amber-600 shadow-sm',
+        idleClass: 'bg-amber-50 text-amber-950 border-amber-200 hover:bg-amber-100'
+      },
+      {
+        id: 'turizm_ticaret_hizmet',
+        label: 'Turizm ve Ticaret-Hizmet',
+        emoji: '🏔️',
+        chipClass: 'bg-violet-100 text-violet-950 border-violet-300',
+        activeClass: 'bg-violet-700 text-white border-violet-700 shadow-sm',
+        idleClass: 'bg-violet-50 text-violet-950 border-violet-200 hover:bg-violet-100'
+      }
+    ];
+
+    // Rize'nin 12 ilçesinin tamamı
+    const DISTRICTS = [
+      {
+        id: 'merkez',
+        name: 'Merkez',
+        tag: 'İl Merkezi & Kıyı',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'sanayi', 'turizm_ticaret_hizmet'],
+        activities: 'Çay tarımı ve meyvecilik; yaş çay işleme ve paketleme tesisleri; kıyı balıkçılığı; liman/ulaşım, ticaret, turizm rotaları ile eğitim ve sağlık hizmetleri.',
+        whyHere: 'İl merkezi olması, deniz kıyısında yer alması, yağışlı iklimi ve ulaşım/ticaret bağlantıları tarım, sanayi, balıkçılık ve hizmetleri bir araya getirir.',
+        oneSentenceSummary: 'Merkez ilçede çay tarımı, yaş çay işleme sanayisi, kıyı balıkçılığı ile ticaret, ulaşım ve hizmet faaliyetleri öne çıkar.'
+      },
+      {
+        id: 'iyidere',
+        name: 'İyidere',
+        tag: 'Batı Kıyı & Lojistik',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'sanayi', 'turizm_ticaret_hizmet'],
+        activities: 'Çay ile kivi/meyve üretimi, yaş çay işleme faaliyetleri, kıyı balıkçılığı ile kıyı ulaşımı/lojistiğine bağlı ticaret ve taşımacılık.',
+        whyHere: 'İlin batı girişindeki kıyı konumu, nemli iklimi ve karayolu/lojistik aksı tarımsal üretimi, balıkçılığı ve taşımacılığı destekler.',
+        oneSentenceSummary: 'İyidere\'de çay ve kivi/meyve üretimi, balıkçılık ile kıyı ulaşım ve lojistiğine dayalı ticaret faaliyetleri görülür.'
+      },
+      {
+        id: 'derepazari',
+        name: 'Derepazarı',
+        tag: 'Kıyı Şeridi',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'turizm_ticaret_hizmet'],
+        activities: 'Çay ve kivi/meyve yetiştiriciliği, kıyı balıkçılığı ile sahil güzergâhındaki ticaret ve yerel hizmetler.',
+        whyHere: 'Kıyı şeridinin bol yağışlı ve ılıman iklimi ile ana sahil yoluna yakınlığı tarım, balıkçılık ve ticari hareketliliği besler.',
+        oneSentenceSummary: 'Derepazarı\'nda çay ve kivi/meyve tarımı, kıyı balıkçılığı ile sahil ticaret ve hizmetleri öne çıkar.'
+      },
+      {
+        id: 'kalkandere',
+        name: 'Kalkandere',
+        tag: 'Eğimli Yamaçlar',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'turizm_ticaret_hizmet'],
+        activities: 'Eğimli yamaçlarda çay tarımı, arıcılık ve küçük ölçekli tarımsal üretim ile kırsal/doğa yürüyüşü turizmi ve yerel hizmetler.',
+        whyHere: 'Yağışlı iklim ve eğimli yamaçlar çay tarımına elverişli zemin sunarken doğal çevre kırsal ve doğa turizmini destekler.',
+        oneSentenceSummary: 'Kalkandere\'de eğimli yamaçlarda çay tarımı ve arıcılık ile kırsal/doğa turizmi faaliyetleri yürütülür.'
+      },
+      {
+        id: 'guneysu',
+        name: 'Güneysu',
+        tag: 'Yamaç & Doğa',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'turizm_ticaret_hizmet'],
+        activities: 'Çay tarımı, arıcılık ve küçük ölçekli tarımsal üretim ile doğa, kültür ve kırsal turizm ve yerel hizmetler.',
+        whyHere: 'Bol yağış alan eğimli yamaçlar ve yeşil doğa görünümü çay tarımını desteklerken doğa ve kültür ziyaretlerine uygun ortam sağlar.',
+        oneSentenceSummary: 'Güneysu\'da çay tarımı ve arıcılık faaliyetleri doğa, kültür ve kırsal turizm ile birlikte gelişir.'
+      },
+      {
+        id: 'cayeli',
+        name: 'Çayeli',
+        tag: 'Kıyı & Vadi',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'sanayi', 'turizm_ticaret_hizmet'],
+        activities: 'Çay ile kivi ve meyve üretimi, yaş çay işleme ve paketleme tesisleri, kıyı balıkçılığı ile ilçe ticaret ve hizmetleri.',
+        whyHere: 'Nemli ve yağışlı kıyı-vadi yapısı çay ve kiviyi destekler; yaş çayın hızla işlenmesi gereği sanayi tesislerini bölgeye taşır.',
+        oneSentenceSummary: 'Çayeli\'nde çay ve kivi üretimi, yaş çay işleme tesisleri, kıyı balıkçılığı ve ticaret-hizmetler öne çıkar.'
+      },
+      {
+        id: 'pazar',
+        name: 'Pazar',
+        tag: 'Doğu Kıyı',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'sanayi', 'turizm_ticaret_hizmet'],
+        activities: 'Çay, kivi ve mandalina yetiştiriciliği, yaş çay işleme tesisleri, kıyı balıkçılığı ile ticaret ve hizmet faaliyetleri.',
+        whyHere: 'Kıyı ikliminin yumuşak ve yağışlı yapısı meyve ve çay tarımına uygunken kıyı konumu işleme tesisleri ve ticareti destekler.',
+        oneSentenceSummary: 'Pazar\'da çay, kivi ve mandalina üretimi, yaş çay işleme, balıkçılık ile ticaret ve hizmetler görülür.'
+      },
+      {
+        id: 'ardesen',
+        name: 'Ardeşen',
+        tag: 'Kıyı & Vadi Girişi',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'sanayi', 'turizm_ticaret_hizmet'],
+        activities: 'Çay, kivi ve meyve üretimi, yaş çay işleme tesisleri, kıyı balıkçılığı ile vadi/sahil hattına bağlı ticaret, ulaşım ve hizmetler.',
+        whyHere: 'Karadeniz kıyısı ile iç vadilere açılan konumun birleşimi; tarım, yaş çay işleme, balıkçılık ve ticaret-hizmet faaliyetlerini geliştirir.',
+        oneSentenceSummary: 'Ardeşen\'de çay ve kivi üretimi, yaş çay işleme, kıyı balıkçılığı ile ticaret ve hizmet faaliyetleri öne çıkar.'
+      },
+      {
+        id: 'hemsin',
+        name: 'Hemşin',
+        tag: 'Vadi & Yüksek Kesim',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'turizm_ticaret_hizmet'],
+        activities: 'Eğimli vadi ve yamaçlarda çay tarımı, arıcılık ve yayla/mera hayvancılığı ile doğa, vadi ve yayla turizmi.',
+        whyHere: 'Engebeli vadi ve yüksek kesimlerin serin-yağışlı iklimi ile zengin bitki örtüsü çay, arıcılık-hayvancılık ve doğa turizmine uygundur.',
+        oneSentenceSummary: 'Hemşin\'de çay üretimi, arıcılık ve hayvancılık ile doğa ve yayla turizmi faaliyetleri yapılır.'
+      },
+      {
+        id: 'camlihemsin',
+        name: 'Çamlıhemşin',
+        tag: 'Fırtına Vadisi & Yaylalar',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'turizm_ticaret_hizmet'],
+        activities: 'Ayder ve çevre yaylalar ile Fırtına Vadisi merkezli yayla ve doğa turizmi, arıcılık ve mera/yayla hayvancılığı ile uygun kesimlerde çay tarımı.',
+        whyHere: 'Yüksek rakımlı yaylalar, serin yaz havası, Fırtına Vadisi ve doğal/tarihi çevre yayla-doğa turizmini ve yayla hayvancılığı/arıcılığı öne çıkarır.',
+        oneSentenceSummary: 'Çamlıhemşin\'de yayla ve doğa turizmi ile arıcılık ve hayvancılık öne çıkarken uygun kesimlerde çay tarımı da yapılır.'
+      },
+      {
+        id: 'ikizdere',
+        name: 'İkizdere',
+        tag: 'Yüksek Yaylalar & Anzer',
+        sectors: ['hayvancilik_balikcilik', 'turizm_ticaret_hizmet', 'tarim'],
+        activities: 'Özellikle Anzer bölgesinde öne çıkan arıcılık (Anzer balı), yayla ve mera hayvancılığı, yayla/doğa ve kaplıca turizmi ile uygun kesimlerde çay ve yerel üretim.',
+        whyHere: 'Yüksek rakım, zengin çiçek çeşitliliğine sahip yaylalar, serin iklim ve doğal/termal kaynaklar arıcılık, hayvancılık ve turizmi güçlendirir.',
+        oneSentenceSummary: 'İkizdere\'de özellikle Anzer balı arıcılığı, yayla hayvancılığı ile yayla, doğa ve kaplıca turizmi öne çıkar.'
+      },
+      {
+        id: 'findikli',
+        name: 'Fındıklı',
+        tag: 'Doğu Kıyı & Ulaşım',
+        sectors: ['tarim', 'hayvancilik_balikcilik', 'sanayi', 'turizm_ticaret_hizmet'],
+        activities: 'Çay ile kivi ve meyve üretimi, yaş çay işleme faaliyetleri, kıyı balıkçılığı ile karayolu/sınır hattı ticaret ve hizmetleri.',
+        whyHere: 'İlin doğu ucundaki kıyı iklimi, yamaç araziler ve doğu yönlü karayolu/sınır güzergâhı tarım, balıkçılık ve ticaret-hizmetleri destekler.',
+        oneSentenceSummary: 'Fındıklı\'da çay ve kivi üretimi, yaş çay işleme, kıyı balıkçılığı ile ticaret ve ulaşım-hizmet faaliyetleri görülür.'
+      }
+    ];
+
+    // 5 Soruluk Çıkış Bileti (A, B, C, D şıkları)
+    const QUIZ_QUESTIONS = [
+      {
+        id: 'q1',
+        question: '1. Rize\'de yaş çay işleme ve paketleme tesislerinin üretim alanlarına yakın ilçelerde yoğunlaşmasının temel nedeni nedir?',
+        options: [
+          'Hasat edilen yaş çay yaprağının kısa sürede bozulabilmesi nedeniyle taze işlenmesinin gerekmesi',
+          'Yüksek dağ zirvelerinde büyük buğday ambarlarının bulunması',
+          'Deniz suyunun doğrudan fabrika yakıtı olarak kullanılması',
+          'İlçelerde hiç yağış görülmemesi'
+        ],
+        correctIndex: 0,
+        explanation: 'Yaş çay yaprağı çabuk bozulduğu için işleme tesisleri üretim alanlarına yakın konumlanır.'
+      },
+      {
+        id: 'q2',
+        question: '2. İkizdere (özellikle Anzer bölgesi), Çamlıhemşin ve Hemşin\'in yüksek kesimlerinde hangi faaliyetler öne çıkar?',
+        options: [
+          'Büyük ölçekli pamuk ve buğday tarımı',
+          'Arıcılık (Anzer balı), yayla hayvancılığı ile yayla ve doğa turizmi',
+          'Ağır gemi tersanesi ve rafineri sanayisi',
+          'Geniş kurak bozkırlarda tahıl üretimi'
+        ],
+        correctIndex: 1,
+        explanation: 'Yüksek rakım, serin hava ve zengin çiçek/çayır örtüsü arıcılık, yayla hayvancılığı ve yayla/doğa turizmini destekler.'
+      },
+      {
+        id: 'q3',
+        question: '3. Kalkandere ve Güneysu\'nun eğimli yamaçlarında hangi ekonomik faaliyet belirgin biçimde yer alır?',
+        options: [
+          'Çay tarımı ile arıcılık ve kırsal/doğa turizmi',
+          'Çöl tarımı ve deve yetiştiriciliği',
+          'Buzul madenciliği',
+          'Yalnızca sanayi limanı taşımacılığı'
+        ],
+        correctIndex: 0,
+        explanation: 'Eğimli yamaçlar ve bol yağış çay tarımını desteklerken doğal çevre kırsal ve doğa turizmine katkı sağlar.'
+      },
+      {
+        id: 'q4',
+        question: '4. Merkez, İyidere, Derepazarı, Çayeli, Pazar, Ardeşen ve Fındıklı için ortak olarak söyleyebileceğimiz özellik hangisidir?',
+        options: [
+          'Hiçbirinde tarım veya balıkçılık yapılmaması',
+          'Karadeniz kıyı kuşağında yer almaları ve kıyı balıkçılığı ile tarım/ticaret-hizmet bağlantılarının bulunması',
+          'Tamamının 3000 metre yüksekte kurulmuş olması',
+          'Yalnızca kış sporlarıyla geçinmeleri'
+        ],
+        correctIndex: 1,
+        explanation: 'Bu ilçeler kıyı kuşağında yer alır; kıyı balıkçılığı, tarım ve ticaret-hizmet bağlantıları coğrafi konumla ilişkilidir.'
+      },
+      {
+        id: 'q5',
+        question: '5. SB.5.5.3 öğrenme çıktısına göre Rize\'deki ekonomik faaliyetleri özetlerken en doğru yaklaşım hangisidir?',
+        options: [
+          'Yalnızca tek bir ürün adı yazıp diğer tüm faaliyetleri yok saymak',
+          'İlçelerdeki farklı faaliyetleri (tarım, hayvancılık-balıkçılık, sanayi, turizm ve ticaret-hizmet) coğrafi nedenleriyle birlikte kısa ve bütüncül aktarmak',
+          'Coğrafi özellikleri hiç dikkate almadan rastgele kelimeler sıralamak',
+          'Hiçbir ilçe veya bölge adı belirtmeden sadece tek bir kelime yazmak'
+        ],
+        correctIndex: 1,
+        explanation: 'Güçlü bir özet; farklı ilçelerdeki faaliyetleri ve coğrafi nedenlerini sade, doğru ve bütüncül biçimde bir araya getirir.'
+      }
+    ];
+
+    const LETTERS = ['A', 'B', 'C', 'D'];
+
+    let activeSector = 'all';
+    let selectedDistrictId = null;
+    let springingDistrictId = null;
+    const exploredDistricts = new Set();
+    const quizAnswers = {};
+
+    function getSector(id) {
+      return SECTORS.find((s) => s.id === id) || SECTORS[0];
+    }
+
+    function getDistrict(id) {
+      return DISTRICTS.find((d) => d.id === id) || null;
+    }
+
+    function getFilteredDistricts() {
+      if (activeSector === 'all') return DISTRICTS;
+      return DISTRICTS.filter((d) => d.sectors.includes(activeSector));
+    }
+
+    function setSector(sectorId) {
+      activeSector = sectorId;
+      const filtered = getFilteredDistricts();
+      if (selectedDistrictId && !filtered.some((d) => d.id === selectedDistrictId)) {
+        selectedDistrictId = null;
+        syncBackdropAndPanelElevation();
+      }
+      renderSectorFilter();
+      renderDistrictsGrid();
+      renderDetailPanel();
+      updateFilterStatus();
+    }
+
+    function focusDistrict(districtId) {
+      const district = getDistrict(districtId);
+      if (!district) return;
+
+      selectedDistrictId = districtId;
+      springingDistrictId = districtId;
+      exploredDistricts.add(districtId);
+
+      updateExploredCounter();
+      syncBackdropAndPanelElevation();
+      renderDistrictsGrid();
+      renderDetailPanel();
+
+      window.setTimeout(() => {
+        if (springingDistrictId === districtId) {
+          springingDistrictId = null;
+          const card = document.getElementById(`district-card-${districtId}`);
+          if (card) card.classList.remove('is-springing');
+        }
+      }, 400);
+    }
+
+    function clearFocus() {
+      selectedDistrictId = null;
+      springingDistrictId = null;
+      syncBackdropAndPanelElevation();
+      renderDistrictsGrid();
+      renderDetailPanel();
+    }
+
+    function syncBackdropAndPanelElevation() {
+      const backdrop = document.getElementById('focus-backdrop');
+      const panel = document.getElementById('district-detail-panel');
+      const isFocused = Boolean(selectedDistrictId);
+
+      if (backdrop) {
+        backdrop.classList.toggle('hidden', !isFocused);
+      }
+      if (panel) {
+        panel.classList.toggle('relative', isFocused);
+        panel.classList.toggle('z-35', isFocused);
+      }
+    }
+
+    function updateExploredCounter() {
+      const el = document.getElementById('explored-counter');
+      if (el) {
+        el.textContent = `İncelenen ilçe: ${exploredDistricts.size}/12`;
+      }
+    }
+
+    function updateFilterStatus() {
+      const statusEl = document.getElementById('filter-status');
+      const countEl = document.getElementById('visible-count');
+      const filtered = getFilteredDistricts();
+      const sector = getSector(activeSector);
+
+      if (statusEl) {
+        statusEl.textContent = activeSector === 'all'
+          ? '🌿 Tümü seçili • 12 ilçe gösteriliyor'
+          : `${sector.emoji} ${sector.label} seçili • ${filtered.length} ilçe gösteriliyor`;
+      }
+      if (countEl) {
+        countEl.textContent = `${filtered.length} / 12 ilçe`;
+      }
+    }
+
+    function renderSectorFilter() {
+      const bar = document.getElementById('sector-filter-bar');
+      if (!bar) return;
+
+      bar.innerHTML = SECTORS.map((sec) => {
+        const isActive = activeSector === sec.id;
+        return `
+          <button
+            type="button"
+            onclick="setSector('${sec.id}')"
+            aria-pressed="${isActive}"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+              isActive ? sec.activeClass : sec.idleClass
+            }"
+          >
+            <span aria-hidden="true">${sec.emoji}</span>
+            <span>${sec.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderDistrictsGrid() {
+      const grid = document.getElementById('districts-grid');
+      if (!grid) return;
+
+      const filtered = getFilteredDistricts();
+
+      grid.innerHTML = filtered.map((dist) => {
+        const isSelected = dist.id === selectedDistrictId;
+        const isSpringing = dist.id === springingDistrictId;
+
+        const chips = dist.sectors.map((sId) => {
+          const sec = getSector(sId);
+          const isMatchedSector = activeSector !== 'all' && activeSector === sId;
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition ${
+              isMatchedSector
+                ? `${sec.chipClass} ring-2 ring-slate-900/25 font-bold`
+                : `${sec.chipClass} opacity-90`
+            }">
+              <span aria-hidden="true">${sec.emoji}</span>
+              <span>${sec.label}</span>
+            </span>
+          `;
+        }).join('');
+
+        return `
+          <button
+            type="button"
+            id="district-card-${dist.id}"
+            onclick="focusDistrict('${dist.id}')"
+            aria-pressed="${isSelected}"
+            class="district-card w-full text-left rounded-2xl p-4 border cursor-pointer space-y-2.5 ${
+              isSelected
+                ? 'bg-white border-emerald-600 ring-2 ring-emerald-500/40 shadow-xl is-focused-elevated'
+                : 'bg-white border-stone-200 hover:border-emerald-300 hover:shadow-sm'
+            } ${isSpringing ? 'is-springing' : ''}"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">${dist.name}</h3>
+                <p class="text-xs text-slate-500">${dist.tag}</p>
+              </div>
+              ${
+                isSelected
+                  ? '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-700 text-white">Odakta</span>'
+                  : exploredDistricts.has(dist.id)
+                    ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">İncelendi</span>'
+                    : '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-stone-100 text-slate-600">İncele</span>'
+              }
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              ${chips}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderDetailPanel() {
+      const panel = document.getElementById('district-detail-panel');
+      if (!panel) return;
+
+      const dist = getDistrict(selectedDistrictId);
+
+      if (!dist) {
+        panel.innerHTML = `
+          <div class="space-y-4">
+            <div class="border-b border-stone-100 pb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                İlçe Odak Paneli
+              </span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+                Bir ilçe kartı seçin
+              </h2>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Soldaki 12 ilçeden herhangi birine tıkladığınızda odak animasyonu çalışır, ekranın kalanına hafif buğu eklenir ve seçilen ilçenin ayrıntıları burada açılır.
+            </p>
+            <div class="rounded-2xl bg-stone-50 border border-stone-200/80 p-4 text-xs text-slate-600 space-y-1">
+              <p class="font-semibold text-slate-800">Normal görünüme dönüş:</p>
+              <p><strong>ESC</strong> tuşuna basabilir, buğu alanına tıklayabilir veya <strong>Odağı Temizle / Kapat</strong> düğmesini kullanabilirsiniz.</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const sectorBadges = dist.sectors.map((sId) => {
+        const sec = getSector(sId);
+        const isMatched = activeSector === sId;
+        return `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+            sec.chipClass
+          } ${isMatched ? 'ring-2 ring-slate-900/25' : ''}">
+            <span aria-hidden="true">${sec.emoji}</span>
+            <span>${sec.label}</span>
+          </span>
+        `;
+      }).join('');
+
+      panel.innerHTML = `
+        <div class="space-y-4 panel-reveal">
+          <div class="flex items-start justify-between gap-3 border-b border-stone-100 pb-3.5">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                Seçili İlçe • ${dist.tag}
+              </span>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
+                ${dist.name}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onclick="clearFocus()"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 text-slate-700 hover:bg-stone-200 transition shrink-0 cursor-pointer"
+            >
+              Odağı Temizle / Kapat
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            ${sectorBadges}
+          </div>
+
+          <div class="rounded-2xl bg-stone-50 border border-stone-200/90 p-4 space-y-1">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-700">
+              Hangi Faaliyetler ve Ürünler/Alanlar?
+            </h3>
+            <p class="text-sm text-slate-800 leading-relaxed">
+              ${dist.activities}
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-sky-50/75 border border-sky-200/90 p-4 space-y-1">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-sky-950">
+              Neden Bu İlçede Yapılıyor?
+            </h3>
+            <p class="text-sm text-slate-800 leading-relaxed">
+              ${dist.whyHere}
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-emerald-50/85 border border-emerald-200 p-4 space-y-1">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-emerald-950">
+              1 Cümlelik Özet
+            </h3>
+            <p class="text-sm font-semibold text-emerald-950 leading-relaxed">
+              ${dist.oneSentenceSummary}
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateSummaryStats() {
+      const ta = document.getElementById('student-summary-textarea');
+      const statsEl = document.getElementById('summary-stats');
+      if (!ta || !statsEl) return;
+
+      const trimmed = ta.value.trim();
+      const words = trimmed ? trimmed.split(/\s+/).length : 0;
+      const chars = ta.value.length;
+      statsEl.textContent = `${words} kelime • ${chars} karakter`;
+    }
+
+    function saveStudentSummary() {
+      const ta = document.getElementById('student-summary-textarea');
+      const fb = document.getElementById('summary-feedback');
+      if (!ta || !fb) return;
+
+      fb.textContent = ta.value.trim() ? 'Özetin kaydedildi.' : 'Özet alanı boş.';
+    }
+
+    function toggleModelSummary() {
+      const box = document.getElementById('model-summary-box');
+      const btn = document.getElementById('model-summary-btn');
+      if (!box || !btn) return;
+
+      const willShow = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !willShow);
+      btn.textContent = willShow ? 'Model Özeti Gizle' : 'Model Özeti Göster';
+    }
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      if (!container) return;
+
+      container.innerHTML = QUIZ_QUESTIONS.map((q, idx) => {
+        const chosen = quizAnswers[q.id];
+        const answered = typeof chosen === 'number';
+        const isCorrect = answered && chosen === q.correctIndex;
+
+        const optionsHtml = q.options.map((opt, oIdx) => {
+          const letter = LETTERS[oIdx];
+          const isChosen = chosen === oIdx;
+          const isRight = oIdx === q.correctIndex;
+
+          let btnClass = 'bg-white border-stone-200 text-slate-800 hover:border-emerald-400 hover:bg-stone-50';
+          let badgeClass = 'bg-stone-100 text-slate-700 border-stone-200';
+          let badgeText = '';
+
+          if (answered) {
+            if (isRight) {
+              // Doğru şık her durumda belirgin yeşil ile vurgulanır
+              btnClass = 'bg-emerald-100 border-emerald-600 text-emerald-950 font-semibold ring-2 ring-emerald-500/40 shadow-sm';
+              badgeClass = 'bg-emerald-700 text-white border-emerald-700';
+              badgeText = isChosen
+                ? '<span class="ml-auto shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-700 text-white">Doğru</span>'
+                : '<span class="ml-auto shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-700 text-white">Doğru Şık</span>';
+            } else if (isChosen) {
+              // Yanlış seçilen şık belirgin kırmızı olur
+              btnClass = 'bg-rose-100 border-rose-600 text-rose-950 font-semibold ring-2 ring-rose-500/40 shadow-sm';
+              badgeClass = 'bg-rose-700 text-white border-rose-700';
+              badgeText = '<span class="ml-auto shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-700 text-white">Yanlış Seçim</span>';
+            } else {
+              btnClass = 'bg-white border-stone-200 text-slate-500 opacity-75';
+              badgeClass = 'bg-stone-100 text-slate-500 border-stone-200';
+            }
+          }
+
+          return `
+            <button
+              type="button"
+              onclick="selectQuizOption('${q.id}', ${oIdx})"
+              aria-pressed="${isChosen}"
+              class="w-full flex items-center gap-3 p-3 rounded-xl border text-left text-xs sm:text-sm transition-all duration-200 cursor-pointer ${btnClass}"
+            >
+              <span class="w-7 h-7 rounded-lg border text-xs font-extrabold flex items-center justify-center shrink-0 transition ${badgeClass}">
+                ${letter}
+              </span>
+              <span class="flex-1 leading-snug">${opt}</span>
+              ${badgeText}
+            </button>
+          `;
+        }).join('');
+
+        let explanationHtml = '';
+        if (answered) {
+          const rightLetter = LETTERS[q.correctIndex];
+          const chosenLetter = LETTERS[chosen];
+          if (isCorrect) {
+            explanationHtml = `
+              <div class="text-xs sm:text-sm rounded-xl p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 panel-reveal space-y-0.5">
+                <p class="font-bold">✅ Doğru! (${rightLetter} şıkkı)</p>
+                <p class="text-emerald-900">${q.explanation}</p>
+              </div>
+            `;
+          } else {
+            explanationHtml = `
+              <div class="text-xs sm:text-sm rounded-xl p-3 bg-rose-50 border border-rose-300 text-rose-950 panel-reveal space-y-1">
+                <p class="font-bold">❌ Yanlış (${chosenLetter} şıkkı). Doğru cevap yeşil ile vurgulanan <span class="underline">${rightLetter} şıkkıdır</span>.</p>
+                <p class="text-slate-800">${q.explanation}</p>
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="rounded-2xl border border-stone-200 p-4 bg-stone-50/50 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm font-bold text-slate-900">${q.question}</p>
+              <span class="text-[11px] font-semibold text-slate-400 shrink-0">${idx + 1}/5</span>
+            </div>
+            <div class="space-y-2">${optionsHtml}</div>
+            ${explanationHtml}
+          </div>
+        `;
+      }).join('');
+
+      updateLiveScore();
+    }
+
+    function selectQuizOption(questionId, optionIndex) {
+      quizAnswers[questionId] = optionIndex;
+      renderQuiz();
+    }
+
+    function updateLiveScore() {
+      const scoreTextEl = document.getElementById('live-score-text');
+      const scoreNoteEl = document.getElementById('live-score-note');
+      if (!scoreTextEl || !scoreNoteEl) return;
+
+      let correctCount = 0;
+      let answeredCount = 0;
+
+      QUIZ_QUESTIONS.forEach((q) => {
+        const chosen = quizAnswers[q.id];
+        if (typeof chosen === 'number') {
+          answeredCount += 1;
+          if (chosen === q.correctIndex) correctCount += 1;
+        }
+      });
+
+      scoreTextEl.textContent = `Doğru / Puan: ${correctCount} / ${QUIZ_QUESTIONS.length} • Yanıtlanan: ${answeredCount} / ${QUIZ_QUESTIONS.length}`;
+
+      if (answeredCount === 0) {
+        scoreNoteEl.textContent = 'A, B, C veya D şıkkına tıkladığınızda anında değerlendirilir.';
+      } else if (answeredCount === QUIZ_QUESTIONS.length && correctCount === QUIZ_QUESTIONS.length) {
+        scoreNoteEl.textContent = 'Tüm soruları doğru yanıtladın!';
+      } else if (answeredCount === QUIZ_QUESTIONS.length) {
+        scoreNoteEl.textContent = 'Tüm soruları yanıtladın; yeşil şıklardan doğru yanıtları inceleyebilirsin.';
+      } else {
+        scoreNoteEl.textContent = 'Puanın ve geri bildirimlerin her seçimde güncellenir.';
+      }
+    }
+
+    function resetQuiz() {
+      Object.keys(quizAnswers).forEach((k) => delete quizAnswers[k]);
+      renderQuiz();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && selectedDistrictId) {
+        clearFocus();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSectorFilter();
+      renderDistrictsGrid();
+      renderDetailPanel();
+      syncBackdropAndPanelElevation();
+      updateExploredCounter();
+      updateFilterStatus();
+      updateSummaryStats();
+      renderQuiz();
+    });
+  </script>
+</body>
+</html>
